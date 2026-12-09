@@ -1,4 +1,4 @@
-# Faceit-Simple-cs2 0.1.1 — установка
+# Faceit-Simple-cs2 0.1.2 — установка
 
 [README](README.md) · [История изменений](CHANGELOG.md) · [Лицензия](LICENSE)
 
@@ -12,25 +12,15 @@
 
 Дальше — голосование за ножевой раунд, сам ножевой раунд и выбор стороны победителями. Общий голосовой чат (`sm_fw_warmup_alltalk` из оригинала) убран.
 
-## Установка
+## Установка из исходников
 
-1. Установите CounterStrikeSharp 1.0.380 или новее.
-2. Возьмите `Faceit-Simple-CS2-0.1.1.zip` из релизов или соберите его командой `pack.cmd` в корне репозитория. Скопируйте `Server-plugins/counterstrikesharp/` в `game/csgo/addons/counterstrikesharp/` на сервере.
-3. Перезапустите сервер или выполните `css_plugins load Faceit-Simple-cs2`.
-4. При первой загрузке создаётся конфиг; после правок — `css_faceitsimple reload` в консоли сервера.
-5. Для панорамной плашки соберите `Content-addonmanager/panorama/` в клиентский аддон — см. раздел «Клиентская часть». Без аддона голосование идёт через чат.
+1. Установите .NET SDK 10 для сборки и CounterStrikeSharp 1.0.380 или новее на сервере.
+2. Из корня репозитория выполните `dotnet build Faceit-Simple-cs2/Faceit-Simple-cs2.csproj -c Release`.
+3. Из `Faceit-Simple-cs2/bin/Release/net10.0/` скопируйте `Faceit-Simple-cs2.dll` и папку `lang/` в `game/csgo/addons/counterstrikesharp/plugins/Faceit-Simple-cs2/`.
+4. Для новой установки можно скопировать `Faceit-Simple-cs2.example.jsonc` в `game/csgo/addons/counterstrikesharp/configs/plugins/Faceit-Simple-cs2/Faceit-Simple-cs2.jsonc`. Плагин также умеет создать этот файл при первом запуске.
+5. Загрузите плагин командой `css_plugins load Faceit-Simple-cs2`. При замене установленной DLL используйте `css_plugins reload Faceit-Simple-cs2` между матчами. Для панорамной плашки см. раздел «Клиентская часть».
 
-Других зависимостей нет.
-
-Архив содержит:
-
-| Путь в архиве | Назначение |
-| --- | --- |
-| `Server-plugins/counterstrikesharp/plugins/Faceit-Simple-cs2/` | DLL, `deps.json`, `pdb`, `lang` |
-| `Server-plugins/counterstrikesharp/configs/plugins/Faceit-Simple-cs2/Faceit-Simple-cs2.jsonc` | Конфиг с комментариями |
-| `Content-addonmanager/panorama/` | Разметка и стили плашки |
-| `Source/` | Исходники и скрипты сборки |
-| `README.md`, `INSTALL.md`, `CHANGELOG.md` | Документация |
+При обновлении существующий конфиг сохраняется. Если в нём указано `"MenuType": 1`, это значение продолжает действовать. Для голосования только в чате укажите `"MenuType": 3`. Если на сервере установлен BlockingZones, добавьте `"css_plugins unload BlockingZones"` в `KnifeCvars` и `"css_plugins load BlockingZones"` в `AfterKnifeCvars`. Оба списка также принимают `"css_plugins reload BlockingZones"`. После изменения конфига выполните `css_faceitsimple reload`.
 
 ## Конфиг
 
@@ -51,12 +41,12 @@
 | `KnifeVoteTieResult` | `false` | — | ничья / нет голосов: `true` — ножевой будет |
 | `KnifeRoundEndDelay` | `1` | — | пауза после ножевого раунда до выбора стороны, с |
 | `SideVoteTime` | `15` | — | сколько секунд победители выбирают сторону |
-| `MenuType` | `1` | — | как голосовать: 1 — мышка + чат, 2 — только мышка, 3 — только чат (плашка видна, курсора нет) |
+| `MenuType` | `3` | — | как голосовать: 1 — мышка + чат, 2 — только мышка, 3 — только чат (плашка видна, курсора нет) |
 | `VoteJoinUntil` | `5` | — | кто зашёл за команду во время голосования, получает его, пока до конца разминки ≥ N с |
 | `KnifeArmor` | `0` | — | броня на ножах: 0 — нет, 1 — бронежилет, 2 — + шлем |
 | `KnifeHealth` | `100` | — | HP на ножах |
-| `KnifeCvars` | бхоп (см. конфиг) | — | квары на время ножевого раунда, строки `"имя значение"`; перед ними плагин запоминает старые значения |
-| `AfterKnifeCvars` | обычное движение (см. конфиг) | — | квары после ножевого раунда; `[]` — вернуть запомненные значения |
+| `KnifeCvars` | бхоп и выгрузка BlockingZones | — | квары на время ножевого раунда, строки `"имя значение"`; перед ними плагин запоминает старые значения |
+| `AfterKnifeCvars` | обычное движение и загрузка BlockingZones | — | квары после ножевого раунда; `[]` — вернуть запомненные значения |
 | `KnifeResetDelay` | `5` | — | через N с после начала ножевого раунда один раз полностью сбросить игроков (0 — выкл) |
 | `ChatType` | см. конфиг | — | слова в чате для голосов `Yes` / `No` / `T` / `CT`. Регистр и `!` / `/` в начале не важны |
 | `LayoutPath` | `panorama/layout/custom_game/faceit_simple_cs2.vxml_c` | — | разметка плашки в клиентском аддоне |
@@ -64,10 +54,10 @@
 
 ## Ножевой раунд и выбор стороны
 
-1. За `KnifeVoteBeforeEnd` секунд до конца разминки справа появляется плашка «Ножевой раунд?». Голосуют мышью (кнопки «Да» / «Нет»), крестик — убрать курсор, `!vote` — вернуть. В чат можно просто написать `1` / `2`, `да` / `нет` и т.п. (слова из `ChatType`, с `!` или без). Режим задаёт `MenuType`.
+1. За `KnifeVoteBeforeEnd` секунд до конца разминки справа появляется плашка «Ножевой раунд?». По умолчанию голосуют в чате. В режимах с мышью доступны кнопки (кнопки «Да» / «Нет»), крестик — убрать курсор, `!vote` — вернуть. В чат можно просто написать `1` / `2`, `да` / `нет` и т.п. (слова из `ChatType`, с `!` или без). Режим задаёт `MenuType`.
 2. Если большинство «Да» — первый раунд только с ножами: без C4, без покупки, деньги 0, броня и HP по `KnifeArmor` / `KnifeHealth`.
    Через `KnifeResetDelay` секунд после начала раунда игроки один раз сбрасываются полностью. Зачем: VIP-плагины выдают через 1–3 секунды после спавна комплект оружия, медшприц, +HP, бронежилет и шлем, а кто-то успевает поднять оружие или купить что-то в самом начале раунда. Без этого сброса VIP с AK и 150 HP против игрока с ножом — уже не ножевой раунд. Сброс забирает всё, кроме ножа, и выставляет HP и броню по конфигу.
-3. Через `KnifeRoundEndDelay` секунд после ножевого раунда включается разминка на паузе (`mp_warmup_pausetimer 1`). У победителей плашка «За T» / «За CT» (чат `!t` / `!ct`).
+3. Если истекло время, плагин применяет `AfterKnifeCvars` и запускает матч с 0:0 на тех же сторонах без голосования. При победе одной из команд через `KnifeRoundEndDelay` секунд включается разминка на паузе (`mp_warmup_pausetimer 1`). У победителей плашка «За T» / «За CT» (чат `!t` / `!ct`).
 4. Через `SideVoteTime` секунд (или когда проголосовали все победители) команды меняются местами, если нужно, и матч начинается с 0:0. Изменённые квары возвращаются.
 
 ## Тексты и тег чата
@@ -96,17 +86,10 @@ panorama/styles/custom_game/faceit_simple_cs2.css
 - `css_faceitsimple` — статус.
 - `css_faceitsimple reload` — перечитать конфиг.
 
-## Сборка из исходников
-
-Нужен .NET SDK 10. В корне репозитория:
-
-```powershell
-dotnet build Faceit-Simple-cs2/Faceit-Simple-cs2.csproj -c Release
-.\pack.cmd
-```
-
-`pack.cmd` собирает Release и создаёт `Faceit-Simple-CS2-0.1.1.zip` в корне: серверные файлы, клиентская панорама, исходники и документация.
-
 ## EN
 
-Faceit-style warmup for CS2: money on every purchase or spawn, dropped weapons removed every few seconds, `mp_weapons_allow_typecount` unlimited on warmup. A vote card offers a knife round, the first match round is knives only with a second full strip five seconds in, then the winners pick T or CT in a paused warmup and the match starts at 0:0. Copy `Server-plugins/counterstrikesharp/` into `game/csgo/addons/counterstrikesharp/`, keep your `Faceit-Simple-cs2.jsonc` on update and run `css_faceitsimple reload`. The card is optional: compile `Content-addonmanager/panorama/` into a client addon, otherwise everything works through chat.
+1. Install .NET SDK 10 on the build machine and CounterStrikeSharp 1.0.380 or newer on the server. From the repository root run `dotnet build Faceit-Simple-cs2/Faceit-Simple-cs2.csproj -c Release`.
+2. Copy `Faceit-Simple-cs2.dll` and `lang/` from `Faceit-Simple-cs2/bin/Release/net10.0/` into `game/csgo/addons/counterstrikesharp/plugins/Faceit-Simple-cs2/`.
+3. On a new server, let the plugin generate its config or copy `Faceit-Simple-cs2.example.jsonc` to `game/csgo/addons/counterstrikesharp/configs/plugins/Faceit-Simple-cs2/Faceit-Simple-cs2.jsonc`. Run `css_plugins load Faceit-Simple-cs2` for a fresh install or `css_plugins reload Faceit-Simple-cs2` between matches after updating the DLL.
+4. Keep your existing config when upgrading. An explicit `"MenuType": 1` still enables mouse and chat voting. Set it to `3` for chat-only voting. With BlockingZones installed, append `"css_plugins unload BlockingZones"` to `KnifeCvars` and `"css_plugins load BlockingZones"` to `AfterKnifeCvars`. Apply config edits with `css_faceitsimple reload`.
+5. To display the vote card, compile the layout and stylesheet from `Content-addonmanager/panorama/` into your client addon.

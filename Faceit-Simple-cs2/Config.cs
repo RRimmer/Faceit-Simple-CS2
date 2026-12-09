@@ -51,6 +51,7 @@ public class FaceitSimpleConfig
         "sv_staminamax 0",
         "sv_staminarecoveryrate 0",
         "sv_accelerate_use_weapon_speed 0",
+        "css_plugins unload BlockingZones",
     };
 
     // Server cvars after the knife round ("name value"). Empty - the values from before the knife round come back.
@@ -63,6 +64,7 @@ public class FaceitSimpleConfig
         "sv_staminamax 80",
         "sv_staminarecoveryrate 60",
         "sv_accelerate_use_weapon_speed 1",
+        "css_plugins load BlockingZones",
     };
 
     // Seconds between the end of the knife round and the side vote warmup (0 - at once).
@@ -72,7 +74,7 @@ public class FaceitSimpleConfig
     public int SideVoteTime { get; set; } = 15;
 
     // How players vote: 1 - mouse + chat, 2 - mouse only, 3 - chat only (the card is shown, no cursor).
-    public int MenuType { get; set; } = 1;
+    public int MenuType { get; set; } = 3;
 
     // Chat words that count as a vote. Case and a leading "!" or "/" are ignored.
     public ChatWords ChatType { get; set; } = new();

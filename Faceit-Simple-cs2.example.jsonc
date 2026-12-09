@@ -49,12 +49,12 @@
   "KnifeResetDelay": 5,
 
   // Квары сервера на время ножевого раунда ("имя значение"). По умолчанию — бхоп со скоростью для всех.
-  // Перед ними плагин запоминает текущие значения этих кваров.
-  "KnifeCvars": ["sv_enablebunnyhopping 1", "sv_autobunnyhopping 1", "sv_airaccelerate 2000", "sv_maxvelocity 7000", "sv_staminamax 0", "sv_staminarecoveryrate 0", "sv_accelerate_use_weapon_speed 0"],
+  // Исходные значения кваров запоминаются. Команда css_plugins unload BlockingZones открывает пленты.
+  "KnifeCvars": ["sv_enablebunnyhopping 1", "sv_autobunnyhopping 1", "sv_airaccelerate 2000", "sv_maxvelocity 7000", "sv_staminamax 0", "sv_staminarecoveryrate 0", "sv_accelerate_use_weapon_speed 0", "css_plugins unload BlockingZones"],
 
   // Квары после ножевого раунда ("имя значение"). Пустой список [] — вернуть значения,
-  // которые были до ножевого раунда (запомненные).
-  "AfterKnifeCvars": ["sv_enablebunnyhopping 0", "sv_autobunnyhopping 0", "sv_airaccelerate 12", "sv_maxvelocity 3500", "sv_staminamax 80", "sv_staminarecoveryrate 60", "sv_accelerate_use_weapon_speed 1"],
+  // которые были до ножевого раунда. Для возврата зон укажите css_plugins load BlockingZones.
+  "AfterKnifeCvars": ["sv_enablebunnyhopping 0", "sv_autobunnyhopping 0", "sv_airaccelerate 12", "sv_maxvelocity 3500", "sv_staminamax 80", "sv_staminarecoveryrate 60", "sv_accelerate_use_weapon_speed 1", "css_plugins load BlockingZones"],
 
   // Через сколько секунд после ножевого раунда начинается выбор стороны (0 — сразу).
   "KnifeRoundEndDelay": 1,
@@ -63,7 +63,7 @@
   "SideVoteTime": 15,
 
   // Как голосовать: 1 — мышка (+ запасной чат), 2 — только мышка, 3 — только чат (плашка видна, курсора нет).
-  "MenuType": 1,
+  "MenuType": 3,
 
   // Слова в чате, которые считаются голосом. Регистр и "!" / "/" в начале не важны:
   // "1", "!1", "/1" — одно и то же. Сообщение должно состоять только из этого слова.

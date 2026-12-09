@@ -1,6 +1,9 @@
 using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Core.Attributes.Registration;
+using CounterStrikeSharp.API.Modules.Entities.Constants;
+using CounterStrikeSharp.API.Modules.Memory;
+using CounterStrikeSharp.API.Modules.Memory.DynamicFunctions;
 using CounterStrikeSharp.API.Modules.Utils;
 using Microsoft.Extensions.Logging;
 
@@ -33,6 +36,10 @@ public partial class Plugin
     {
         // Map change or unload in the middle of the knife round: the remembered values come back.
         RestoreCvars();
+        if (State == Phase.KnifeRound)
+            foreach (var line in _afterKnifeCvars)
+                ExecuteKnifePluginCommand(line);
+        _afterKnifeCvars = Array.Empty<string>();
         _knifeCvarNames.Clear();
         State = Phase.Idle;
         _knifePending = false;
@@ -149,9 +156,12 @@ public partial class Plugin
         SetCvar("mp_round_restart_delay", (Config.KnifeRoundEndDelay + 2f).ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         // KnifeCvars (bhop by default). SetCvar remembers each value from before.
+        // Keep the paired exit actions even if the config is reloaded during the round.
+        _afterKnifeCvars = Config.AfterKnifeCvars;
         _knifeCvarNames.Clear();
         foreach (var line in Config.KnifeCvars)
         {
+            if (ExecuteKnifePluginCommand(line)) continue;
             if (!ConfigFile.TryCvar(line, out var name, out var value)) continue;
             SetCvar(name, value);
             _knifeCvarNames.Add(name);
@@ -159,14 +169,23 @@ public partial class Plugin
     }
 
     private readonly List<string> _knifeCvarNames = new();
+    private IReadOnlyList<string> _afterKnifeCvars = Array.Empty<string>();
+
+    private static bool ExecuteKnifePluginCommand(string line)
+    {
+        if (!ConfigFile.TryPluginCommand(line, out var command)) return false;
+        Server.ExecuteCommand(command);
+        return true;
+    }
 
     // After the knife round: AfterKnifeCvars are set; a KnifeCvars cvar not listed there gets its
     // remembered value back. Empty AfterKnifeCvars - every KnifeCvars cvar gets its value back.
     private void ApplyAfterKnifeCvars()
     {
         var after = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var line in Config.AfterKnifeCvars)
+        foreach (var line in _afterKnifeCvars)
         {
+            if (ExecuteKnifePluginCommand(line)) continue;
             if (!ConfigFile.TryCvar(line, out var name, out var value)) continue;
             _savedCvars.Remove(name);   // the configured value wins over the remembered one
             Server.ExecuteCommand($"{name} \"{value}\"");
@@ -175,6 +194,7 @@ public partial class Plugin
         foreach (var name in _knifeCvarNames)
             if (!after.Contains(name)) RestoreCvar(name);
         _knifeCvarNames.Clear();
+        _afterKnifeCvars = Array.Empty<string>();
     }
 
     private bool KnifeHasBhop() => Config.KnifeCvars.Any(l =>
@@ -184,12 +204,34 @@ public partial class Plugin
     // ---------------------------------------------------------------- knife round
 
     private int _knifeRoundId;   // a new id per knife round start, so an old reset timer does nothing
+    private bool _knifeTimedOut;
+
+    // CounterStrikeSharp exposes a different argument order for TerminateRound on Windows and Linux.
+    private static BaseMemoryFunction TerminateRoundFunction => OperatingSystem.IsWindows()
+        ? VirtualFunctions.TerminateRoundFuncWindows : VirtualFunctions.TerminateRoundFuncLinux;
+
+    private static bool IsObjectiveTimeout(RoundEndReason reason) =>
+        reason is RoundEndReason.TargetSaved or RoundEndReason.HostagesNotRescued or RoundEndReason.TerroristsNotEscaped;
+
+    private HookResult OnTerminateKnifeRound(DynamicHook hook)
+    {
+        if (State != Phase.KnifeRound || _knifePending || IsWarmupNow()) return HookResult.Continue;
+        int reasonIndex = OperatingSystem.IsWindows() ? 2 : 1;
+        var reason = (RoundEndReason)hook.GetParam<uint>(reasonIndex);
+        _knifeTimedOut = IsObjectiveTimeout(reason);
+        if (!_knifeTimedOut) return HookResult.Continue;
+
+        // Change the outcome before CS2 awards the point and broadcasts the winner.
+        hook.SetParam(reasonIndex, (uint)RoundEndReason.RoundDraw);
+        return HookResult.Changed;
+    }
 
     // Called from OnRoundStart.
     private void MatchRoundStart()
     {
         if (State != Phase.KnifeRound || !_knifePending || IsWarmupNow()) return;
         _knifePending = false;
+        _knifeTimedOut = false;
         int id = ++_knifeRoundId;
         ChatAll("chat.knife_start");
         if (KnifeHasBhop()) ChatAll("chat.knife_bhop");
@@ -267,37 +309,56 @@ public partial class Plugin
     {
         if (State != Phase.KnifeRound || _knifePending || IsWarmupNow()) return HookResult.Continue;
         var winner = (CsTeam)@event.Winner;
-        if (winner is not (CsTeam.Terrorist or CsTeam.CounterTerrorist))
+        var reason = (RoundEndReason)@event.Reason;
+        bool timeout = IsObjectiveTimeout(reason) || (reason == RoundEndReason.RoundDraw &&
+            (_knifeTimedOut || (GameRules() is { } rules && rules.RoundTime > 0 &&
+                Server.CurrentTime >= rules.RoundStartTime + rules.RoundTime)));
+        if (timeout)
         {
-            // Draw: the knife round is played again.
+            _knifeWinner = CsTeam.None;
+            ChatAll("chat.knife_timeout");
+        }
+        else if (winner is not (CsTeam.Terrorist or CsTeam.CounterTerrorist))
+        {
+            // A draw before the clock runs out still replays the knife round.
             _knifePending = true;
             ChatAll("chat.knife_draw");
             return HookResult.Continue;
         }
-
-        _knifeWinner = winner;
-        ChatAll(winner == CsTeam.Terrorist ? "chat.knife_won_t" : "chat.knife_won_ct");
-        if (Config.KnifeRoundEndDelay <= 0f) Server.NextFrame(StartSideVote);
-        else AddTimer(Config.KnifeRoundEndDelay, StartSideVote);
+        else
+        {
+            _knifeWinner = winner;
+            ChatAll(winner == CsTeam.Terrorist ? "chat.knife_won_t" : "chat.knife_won_ct");
+        }
+        int id = _knifeRoundId;
+        if (Config.KnifeRoundEndDelay <= 0f) Server.NextFrame(() => FinishKnifeRound(id));
+        else AddTimer(Config.KnifeRoundEndDelay, () => FinishKnifeRound(id));
         return HookResult.Continue;
     }
 
-    // ---------------------------------------------------------------- side vote
-
-    private void StartSideVote()
+    private void FinishKnifeRound(int id)
     {
-        if (State != Phase.KnifeRound) return;
+        if (State != Phase.KnifeRound || _knifeRoundId != id || _knifePending) return;
         foreach (var name in new[] { "mp_give_player_c4", "mp_buytime", "mp_free_armor", "mp_t_default_secondary", "mp_ct_default_secondary" })
             RestoreCvar(name);
         bool bhop = KnifeHasBhop();
         ApplyAfterKnifeCvars();
         if (bhop) ChatAll("chat.knife_bhop_off");
+        if (_knifeWinner == CsTeam.None)
+        {
+            SetPhase(Phase.Done);
+            RestoreCvars();
+            Server.ExecuteCommand("mp_restartgame 1");
+            return;
+        }
         SetCvar("mp_warmup_pausetimer", "1");
         Server.ExecuteCommand("mp_warmup_start");
         SetPhase(Phase.SideVote);
         _sideVoteEnd = Server.CurrentTime + Config.SideVoteTime;
         AnnounceVote();
     }
+
+    // ---------------------------------------------------------------- side vote
 
     private bool IsWinner(CCSPlayerController p) =>
         State == Phase.SideVote && p.Team == _knifeWinner;

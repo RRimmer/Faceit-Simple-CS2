@@ -1,5 +1,19 @@
 # История изменений
 
+## 0.1.2
+
+### Русский
+
+- По умолчанию игроки голосуют в чате (`MenuType = 3`). Плашка показывает варианты и счётчик голосов без захвата курсора.
+- Если время ножевого раунда истекло, команды сохраняют стороны. Матч начинается с 0:0 без переигровки и голосования за сторону.
+- `KnifeCvars` и `AfterKnifeCvars` принимают команды `css_plugins unload BlockingZones`, `css_plugins load BlockingZones` и `css_plugins reload BlockingZones`. Новый конфиг выгружает зоны на ножевой раунд и загружает их после него.
+
+### English
+
+- Players vote in chat by default (`MenuType = 3`). The card shows the choices and vote counts without capturing the cursor.
+- When the knife-round timer expires, both teams keep their sides. The match starts at 0:0 without a replay or a side vote.
+- `KnifeCvars` and `AfterKnifeCvars` accept `css_plugins unload BlockingZones`, `css_plugins load BlockingZones` and `css_plugins reload BlockingZones`. The new config unloads zones for the knife round and loads them again afterwards.
+
 ## 0.1.1
 
 ### Русский

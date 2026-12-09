@@ -73,8 +73,8 @@ internal static class ConfigFile
         if (string.IsNullOrWhiteSpace(c.LayoutPath)) c.LayoutPath = new FaceitSimpleConfig().LayoutPath;
         if (c.MenuType is not (1 or 2 or 3))
         {
-            log.LogWarning("MenuType {Type} is unknown (1, 2, 3), using 1", c.MenuType);
-            c.MenuType = 1;
+            log.LogWarning("MenuType {Type} is unknown (1, 2, 3), using 3", c.MenuType);
+            c.MenuType = 3;
         }
         var defWords = new ChatWords();
         c.ChatType ??= defWords;
@@ -95,10 +95,23 @@ internal static class ConfigFile
         var result = new List<string>();
         foreach (var raw in list ?? new())
         {
-            if (TryCvar(raw, out var name, out var value)) result.Add($"{name} {value}");
-            else if (!string.IsNullOrWhiteSpace(raw)) log.LogWarning("{Field}: \"{Line}\" is not \"name value\", skipped", field, raw);
+            if (TryPluginCommand(raw, out var command)) result.Add(command);
+            else if (TryCvar(raw, out var name, out var value)) result.Add($"{name} {value}");
+            else if (!string.IsNullOrWhiteSpace(raw)) log.LogWarning("{Field}: invalid cvar or plugin command \"{Line}\", skipped", field, raw);
         }
         return result;
+    }
+
+    internal static bool TryPluginCommand(string? line, out string command)
+    {
+        command = "";
+        var args = (line ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (args.Length != 3 || !args[0].Equals("css_plugins", StringComparison.OrdinalIgnoreCase)
+            || !args[2].Equals("BlockingZones", StringComparison.OrdinalIgnoreCase)) return false;
+        var action = args[1].ToLowerInvariant();
+        if (action is not ("unload" or "load" or "reload")) return false;
+        command = $"css_plugins {action} BlockingZones";
+        return true;
     }
 
     internal static bool TryCvar(string? line, out string name, out string value)
@@ -106,7 +119,8 @@ internal static class ConfigFile
         var parts = (line ?? "").Trim().Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries);
         name = parts.Length > 0 ? parts[0] : "";
         value = parts.Length > 1 ? parts[1].Trim().Trim('"') : "";
-        return parts.Length == 2 && name.All(ch => char.IsLetterOrDigit(ch) || ch == '_');
+        return parts.Length == 2 && !name.Equals("css_plugins", StringComparison.OrdinalIgnoreCase)
+            && name.All(ch => char.IsLetterOrDigit(ch) || ch == '_');
     }
 
     private static List<string> Words(List<string>? list, List<string> fallback)
@@ -169,10 +183,10 @@ internal static class ConfigFile
         s.Append("  // а кто-то успевает поднять или купить оружие в самом начале раунда. Этот сброс всё это убирает.\n");
         s.Append($"  \"KnifeResetDelay\": {F(c.KnifeResetDelay)},\n\n");
         s.Append("  // Квары сервера на время ножевого раунда (\"имя значение\"). По умолчанию — бхоп со скоростью для всех.\n");
-        s.Append("  // Перед ними плагин запоминает текущие значения этих кваров.\n");
+        s.Append("  // Исходные значения кваров запоминаются. Команда css_plugins unload BlockingZones открывает пленты.\n");
         s.Append($"  \"KnifeCvars\": {L(c.KnifeCvars)},\n\n");
         s.Append("  // Квары после ножевого раунда (\"имя значение\"). Пустой список [] — вернуть значения,\n");
-        s.Append("  // которые были до ножевого раунда (запомненные).\n");
+        s.Append("  // которые были до ножевого раунда. Для возврата зон укажите css_plugins load BlockingZones.\n");
         s.Append($"  \"AfterKnifeCvars\": {L(c.AfterKnifeCvars)},\n\n");
         s.Append("  // Через сколько секунд после ножевого раунда начинается выбор стороны (0 — сразу).\n");
         s.Append($"  \"KnifeRoundEndDelay\": {F(c.KnifeRoundEndDelay)},\n\n");

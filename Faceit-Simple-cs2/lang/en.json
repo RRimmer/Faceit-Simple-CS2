@@ -18,6 +18,7 @@
   "chat.knife_bhop": "{green}Bhop is on{default} for everybody in the knife round!",
   "chat.knife_bhop_off": "Bhop is off.",
   "chat.knife_draw": "Draw - the knife round is played again.",
+  "chat.knife_timeout": "Time is up! The knife round is a draw. Both teams keep their sides.",
   "chat.knife_won_t": "{gold}T{default} won the knife round. They pick the side.",
   "chat.knife_won_ct": "{blue}CT{default} won the knife round. They pick the side.",
   "chat.side_t": "The winners start as {gold}T{default}. The match begins!",

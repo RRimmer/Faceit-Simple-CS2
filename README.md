@@ -19,7 +19,7 @@
 
 ## English
 
-**Faceit-Simple-CS2 0.1.1** by **Rimmer** brings the Faceit-style warmup to CS2: unlimited warmup money, dropped weapons cleaned up, a knife vote on a Panorama card, a knife-only first round and the winners picking their side before the match starts at 0:0. It is a port of the CS:GO SourceMod plugin [*Faceit Warmup 2.0*](https://github.com/RRimmer/Faceit-Warmup) by the same author; the original all-talk on warmup was dropped on purpose.
+**Faceit-Simple-CS2 0.1.2** by **Rimmer** brings the Faceit-style warmup to CS2: unlimited warmup money, dropped weapons cleaned up, a knife vote on a Panorama card, a knife-only first round and the winners picking their side before the match starts at 0:0. It is a port of the CS:GO SourceMod plugin [*Faceit Warmup 2.0*](https://github.com/RRimmer/Faceit-Warmup) by the same author; the original all-talk on warmup was dropped on purpose.
 
 ### Requirements
 
@@ -35,7 +35,7 @@
 ### Knife vote
 
 - `KnifeVoteBeforeEnd` seconds (30) before the warmup ends, a small card appears on the right side: the title, the time left, two buttons with live vote counters.
-- Players vote with the mouse — the cursor is captured, the cross releases it, `!vote` brings it back and allows changing the vote. The chat fallback works in parallel: `1` / `2`, `yes` / `no`, `да` / `нет` — the full word lists live in `ChatType`.
+- By default, players vote in chat. With `MenuType = 1` they can also vote with the mouse — the cursor is captured, the cross releases it, `!vote` brings it back and allows changing the vote. The chat fallback works in parallel: `1` / `2`, `yes` / `no`, `да` / `нет` — the full word lists live in `ChatType`.
 - Late joiners get the vote too, while at least `VoteJoinUntil` seconds (5) remain.
 - `KnifeRoundMode`: `vote` (default), `always` (no vote, the knife round just happens) or `off`. A tie or an empty vote follows `KnifeVoteTieResult`.
 - `MenuType` picks the input: `1` mouse and chat, `2` mouse only, `3` chat only — the card is still shown, without the cursor and the cross.
@@ -46,7 +46,7 @@
 - Every player is stripped to a knife; `KnifeHealth` and `KnifeArmor` (0 none, 1 vest, 2 vest and helmet) set the loadout.
 - `KnifeResetDelay` seconds (5) into the round everyone is stripped **once more**. VIP plugins hand out rifles, a healthshot, HP and armor a moment after the spawn, and some players grab a weapon right away — this reset removes all of it, so the knife round stays a knife round.
 - `KnifeCvars` are applied for the round — bunny hop and fast movement by default — and `AfterKnifeCvars` sets the normal movement afterwards. Values of every touched cvar are remembered and restored; an empty `AfterKnifeCvars` restores all of them.
-- A draw replays the knife round.
+- If time expires, the knife round ends in a draw. Both teams keep their sides and the match starts at 0:0 without a side vote. Other draws replay the knife round.
 
 ### Side pick
 
@@ -77,9 +77,9 @@
 | `KnifeResetDelay` | `5` | Seconds until the one extra full reset, `0` off. |
 | `KnifeRoundEndDelay` | `1` | Seconds between the knife round and the side vote. |
 | `SideVoteTime` | `15` | Seconds the winners have to pick a side. |
-| `KnifeCvars` | bhop set | Cvars for the knife round, `"name value"` lines. |
-| `AfterKnifeCvars` | normal set | Cvars afterwards; `[]` restores the remembered values. |
-| `MenuType` | `1` | `1` mouse and chat, `2` mouse, `3` chat. |
+| `KnifeCvars` | bhop + unload | Cvars for the knife round and `css_plugins unload BlockingZones` to open both sites. |
+| `AfterKnifeCvars` | normal movement + load | Cvars afterwards and `css_plugins load BlockingZones` to restore zones. Both lists also accept `css_plugins reload BlockingZones`. |
+| `MenuType` | `3` | `1` mouse and chat, `2` mouse, `3` chat. |
 | `ChatType` | `1/2, yes/no, да/нет` | Words accepted as votes; `!` and `/` are optional, case is ignored. |
 | `LayoutPath` | `...faceit_simple_cs2.vxml_c` | Compiled card layout in the client addon. |
 | `Debug` | `false` | Verbose log. |
@@ -93,13 +93,9 @@
 | `!vote` / `css_vote` | Chat / client | Bring the cursor back and allow changing the vote. |
 | `1`, `2`, `!t`, `!ct` … | Chat | Vote with the words listed in `ChatType`. |
 
-### Install from a release
+### Install from source
 
-1. Install CounterStrikeSharp **1.0.380**.
-2. Take `Faceit-Simple-CS2-0.1.1.zip` from [Releases](../../releases/latest) and copy `Server-plugins/counterstrikesharp/` into `game/csgo/addons/counterstrikesharp/`.
-3. Restart the server or run `css_plugins load Faceit-Simple-cs2`.
-4. The config is created on first load; edit it and run `css_faceitsimple reload`.
-5. Optional: compile the vote card into a client addon — see [Client addon](#client-addon).
+Build the project with .NET SDK 10. Copy the plugin DLL and `lang/` from `Faceit-Simple-cs2/bin/Release/net10.0/` into `game/csgo/addons/counterstrikesharp/plugins/Faceit-Simple-cs2/`. The plugin creates its config on first load. See the [installation guide](INSTALL.md#en) for the example config and upgrade steps.
 
 ### Client addon
 
@@ -117,10 +113,9 @@ Compile both into your client addon (MultiAddonManager) and change the map. With
 | Path | Contents |
 | --- | --- |
 | `Faceit-Simple-cs2/` | Plugin sources, project file and `lang/`. |
-| `Faceit-Simple-cs2.example.jsonc` | Commented config; the archive ships it as `Faceit-Simple-cs2.jsonc`. |
+| `Faceit-Simple-cs2.example.jsonc` | Example config. Install as `Faceit-Simple-cs2.jsonc`. |
 | `Content-addonmanager/` | Panorama card for the client addon. |
-| `pack.cmd` / `pack.ps1` | Release build and ZIP. |
-| `.github/workflows/` | Build and ZIP on every push. |
+| `.github/workflows/` | Builds the plugin on pushes to main and on pull requests. |
 
 ### Build
 
@@ -129,8 +124,6 @@ With .NET SDK 10:
 ```bash
 dotnet build Faceit-Simple-cs2/Faceit-Simple-cs2.csproj -c Release
 ```
-
-On Windows `pack.cmd` builds the plugin and writes `Faceit-Simple-CS2-0.1.1.zip` into the repository root: `Server-plugins/`, `Content-addonmanager/`, `Source/` and the docs. CI produces the same archive as an artifact.
 
 ### Credits
 
@@ -147,7 +140,7 @@ The plugin is licensed under the **GNU GPL v3** — see [LICENSE](LICENSE). No t
 
 ## Русский
 
-**Faceit-Simple-CS2 0.1.1** от **Rimmer** — разминка в стиле Faceit для CS2: деньги без ограничений, очистка выпавшего оружия, голосование за ножевой раунд на панорамной плашке, первый раунд только с ножами и выбор стороны победителями перед стартом матча с 0:0. Это порт CS:GO-плагина [*Faceit Warmup 2.0*](https://github.com/RRimmer/Faceit-Warmup) того же автора; общий голосовой чат на разминке из оригинала намеренно убран.
+**Faceit-Simple-CS2 0.1.2** от **Rimmer** — разминка в стиле Faceit для CS2: деньги без ограничений, очистка выпавшего оружия, голосование за ножевой раунд на панорамной плашке, первый раунд только с ножами и выбор стороны победителями перед стартом матча с 0:0. Это порт CS:GO-плагина [*Faceit Warmup 2.0*](https://github.com/RRimmer/Faceit-Warmup) того же автора; общий голосовой чат на разминке из оригинала намеренно убран.
 
 ### Что нужно
 
@@ -163,7 +156,7 @@ The plugin is licensed under the **GNU GPL v3** — see [LICENSE](LICENSE). No t
 ### Голосование за ножевой раунд
 
 - За `KnifeVoteBeforeEnd` секунд (30) до конца разминки справа появляется небольшая плашка: заголовок, оставшееся время и две кнопки со счётчиками голосов.
-- Голосуют мышью — курсор захватывается, крестик его отпускает, `!vote` возвращает и разрешает поменять голос. Параллельно работает чат: `1` / `2`, `yes` / `no`, `да` / `нет` — полные списки слов в `ChatType`.
+- По умолчанию голосуют в чате. При `MenuType = 1` можно также голосовать мышью — курсор захватывается, крестик его отпускает, `!vote` возвращает и разрешает поменять голос. Параллельно работает чат: `1` / `2`, `yes` / `no`, `да` / `нет` — полные списки слов в `ChatType`.
 - Опоздавшие тоже получают голосование, пока до конца разминки остаётся не меньше `VoteJoinUntil` секунд (5).
 - `KnifeRoundMode`: `vote` (по умолчанию), `always` (без голосования) или `off`. Ничья и пустое голосование решаются по `KnifeVoteTieResult`.
 - `MenuType` выбирает ввод: `1` мышь и чат, `2` только мышь, `3` только чат — плашка видна, но без курсора и крестика.
@@ -174,7 +167,7 @@ The plugin is licensed under the **GNU GPL v3** — see [LICENSE](LICENSE). No t
 - У всех остаётся только нож; `KnifeHealth` и `KnifeArmor` (0 — без брони, 1 — бронежилет, 2 — бронежилет и шлем) задают экипировку.
 - Через `KnifeResetDelay` секунд (5) после начала раунда игроков сбрасывают **ещё раз**. VIP-плагины выдают винтовки, медшприц, HP и броню через мгновение после спавна, а кто-то успевает поднять оружие сразу — этот сброс всё это убирает, и ножевой раунд остаётся ножевым.
 - На раунд ставятся `KnifeCvars` — по умолчанию бхоп и быстрое движение, — а после него `AfterKnifeCvars` возвращает обычное движение. Значения всех затронутых квар запоминаются и восстанавливаются; пустой `AfterKnifeCvars` возвращает все.
-- Ничья — ножевой раунд переигрывается.
+- По истечении времени ножевого раунда команды сохраняют стороны, и матч начинается с 0:0 без голосования. При ничьей по другой причине ножевой раунд переигрывается.
 
 ### Выбор стороны
 
@@ -205,9 +198,9 @@ The plugin is licensed under the **GNU GPL v3** — see [LICENSE](LICENSE). No t
 | `KnifeResetDelay` | `5` | Через сколько секунд сделать один дополнительный полный сброс, `0` — выкл. |
 | `KnifeRoundEndDelay` | `1` | Секунды между ножевым раундом и выбором стороны. |
 | `SideVoteTime` | `15` | Сколько секунд победители выбирают сторону. |
-| `KnifeCvars` | набор бхопа | Квары на ножевой раунд, строки `"имя значение"`. |
-| `AfterKnifeCvars` | обычный набор | Квары после раунда; `[]` — вернуть запомненные значения. |
-| `MenuType` | `1` | `1` — мышь и чат, `2` — мышь, `3` — чат. |
+| `KnifeCvars` | бхоп и выгрузка зон | Квары на ножевой раунд и команда `css_plugins unload BlockingZones`, которая открывает оба плента. |
+| `AfterKnifeCvars` | обычное движение и загрузка зон | Квары после раунда и команда `css_plugins load BlockingZones`, которая возвращает зоны. Оба списка также принимают `css_plugins reload BlockingZones`. |
+| `MenuType` | `3` | `1` — мышь и чат, `2` — мышь, `3` — чат. |
 | `ChatType` | `1/2, yes/no, да/нет` | Слова-голоса; `!` и `/` необязательны, регистр не важен. |
 | `LayoutPath` | `...faceit_simple_cs2.vxml_c` | Скомпилированная разметка плашки в клиентском аддоне. |
 | `Debug` | `false` | Подробный лог. |
@@ -221,13 +214,9 @@ The plugin is licensed under the **GNU GPL v3** — see [LICENSE](LICENSE). No t
 | `!vote` / `css_vote` | Чат / клиент | Вернуть курсор и разрешить поменять голос. |
 | `1`, `2`, `!t`, `!ct` … | Чат | Голос словами из `ChatType`. |
 
-### Установка из релиза
+### Установка из исходников
 
-1. Установите CounterStrikeSharp **1.0.380**.
-2. Возьмите `Faceit-Simple-CS2-0.1.1.zip` из [релизов](../../releases/latest) и скопируйте `Server-plugins/counterstrikesharp/` в `game/csgo/addons/counterstrikesharp/`.
-3. Перезапустите сервер или выполните `css_plugins load Faceit-Simple-cs2`.
-4. Конфиг создастся при первой загрузке; отредактируйте его и выполните `css_faceitsimple reload`.
-5. Опционально: соберите плашку в клиентский аддон — см. [Клиентский аддон](#клиентский-аддон).
+Соберите проект с .NET SDK 10. Скопируйте DLL плагина и `lang/` из `Faceit-Simple-cs2/bin/Release/net10.0/` в `game/csgo/addons/counterstrikesharp/plugins/Faceit-Simple-cs2/`. Плагин создаст конфиг при первом запуске. Пример конфига и порядок обновления описаны в [инструкции](INSTALL.md).
 
 ### Клиентский аддон
 
@@ -245,10 +234,9 @@ The plugin is licensed under the **GNU GPL v3** — see [LICENSE](LICENSE). No t
 | Путь | Содержимое |
 | --- | --- |
 | `Faceit-Simple-cs2/` | Исходники плагина, проект и `lang/`. |
-| `Faceit-Simple-cs2.example.jsonc` | Конфиг с комментариями; в архиве он же `Faceit-Simple-cs2.jsonc`. |
+| `Faceit-Simple-cs2.example.jsonc` | Пример конфига. Имя при установке — `Faceit-Simple-cs2.jsonc`. |
 | `Content-addonmanager/` | Панорамная плашка для клиентского аддона. |
-| `pack.cmd` / `pack.ps1` | Сборка релиза и ZIP. |
-| `.github/workflows/` | Сборка и ZIP при каждом пуше. |
+| `.github/workflows/` | Проверяет сборку при пуше в main и в pull request. |
 
 ### Сборка
 
@@ -257,8 +245,6 @@ The plugin is licensed under the **GNU GPL v3** — see [LICENSE](LICENSE). No t
 ```bash
 dotnet build Faceit-Simple-cs2/Faceit-Simple-cs2.csproj -c Release
 ```
-
-На Windows `pack.cmd` собирает плагин и создаёт в корне репозитория `Faceit-Simple-CS2-0.1.1.zip`: `Server-plugins/`, `Content-addonmanager/`, `Source/` и документация. Такой же архив CI прикладывает артефактом.
 
 ### Авторы
 

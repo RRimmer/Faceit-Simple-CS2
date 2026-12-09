@@ -16,7 +16,7 @@ namespace FaceitSimpleCs2;
 public partial class Plugin : BasePlugin
 {
     public override string ModuleName => "Faceit-Simple-cs2";
-    public override string ModuleVersion => "0.1.1";
+    public override string ModuleVersion => "0.1.2";
     public override string ModuleAuthor => "Rimmer";
     public override string ModuleDescription => "Faceit-style warmup, knife round and side vote";
 
@@ -59,6 +59,7 @@ public partial class Plugin : BasePlugin
         });
         RegisterListener<Listeners.OnCustomHudClicked>(OnHudClick);
         RegisterVoteCommands();
+        TerminateRoundFunction.Hook(OnTerminateKnifeRound, HookMode.Pre);
 
         StartCleanupTimer();
         StartTick();
@@ -75,6 +76,7 @@ public partial class Plugin : BasePlugin
 
     public override void Unload(bool hotReload)
     {
+        TerminateRoundFunction.Unhook(OnTerminateKnifeRound, HookMode.Pre);
         StopCleanupTimer();
         _tick?.Kill();
         _tick = null;

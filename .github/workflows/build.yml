@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  package:
-    name: Build and package
+  build:
+    name: Build
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -23,13 +23,5 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      - name: Build release ZIP
-        shell: cmd
-        run: pack.cmd
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: Faceit-Simple-CS2
-          path: Faceit-Simple-CS2-*.zip
-          if-no-files-found: error
+      - name: Build plugin
+        run: dotnet build Faceit-Simple-cs2/Faceit-Simple-cs2.csproj -c Release
